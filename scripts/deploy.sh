@@ -8,7 +8,12 @@ export MSYS_NO_PATHCONV=1
 : "${IMAGE_TAG:?ERROR: IMAGE_TAG environment variable is required. Example: IMAGE_TAG=abc1234 ./scripts/deploy.sh}"
 
 AWS_REGION="${AWS_REGION:-eu-north-1}"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -f "$SCRIPT_DIR/.env" ]; then
+  ROOT="$SCRIPT_DIR"
+else
+  ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+fi
 cd "$ROOT"
 
 [ -f .env ] || { echo "ERROR: .env not found in $ROOT"; exit 1; }
