@@ -5,27 +5,66 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # needed by dorny/paths-filter to list changed files
 
 jobs:
+  # Work out which services this PR touches. If ci.yml itself changes,
+  # every service is treated as changed so the pipeline is fully re-tested.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            catalog:
+              - 'catalog-service/**'
+              - '.github/workflows/ci.yml'
+            inventory:
+              - 'inventory-service/**'
+              - '.github/workflows/ci.yml'
+            orders:
+              - 'order-service/**'
+              - '.github/workflows/ci.yml'
+
+  # Job names are unchanged so existing required status checks still match.
+  # Unchanged services still report a (green) job, but skip the real work.
   lint:
     name: hadolint ${{ matrix.dockerfile }}
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        dockerfile:
-          - frontend/Dockerfile
-          - catalog-service/Dockerfile
-          - inventory-service/Dockerfile
-          - order-service/Dockerfile
+        include:
+          - service: frontend
+            dockerfile: frontend/Dockerfile
+          - service: catalog
+            dockerfile: catalog-service/Dockerfile
+          - service: inventory
+            dockerfile: inventory-service/Dockerfile
+          - service: orders
+            dockerfile: order-service/Dockerfile
     steps:
+      - name: Skip (service unchanged)
+        if: ${{ !contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
+        run: echo "${{ matrix.service }} not changed in this PR, skipping lint"
       - uses: actions/checkout@v4
+        if: ${{ contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
       - uses: hadolint/hadolint-action@v3.1.0
+        if: ${{ contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
         with:
           dockerfile: ${{ matrix.dockerfile }}
 
   build:
     name: build ${{ matrix.service }}
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -44,15 +83,22 @@ jobs:
             dir: order-service
             budget_mb: 300
     steps:
+      - name: Skip (service unchanged)
+        if: ${{ !contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
+        run: echo "${{ matrix.service }} not changed in this PR, skipping build"
+
       - uses: actions/checkout@v4
+        if: ${{ contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
 
       - name: Build image
+        if: ${{ contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
         env:
           SERVICE: ${{ matrix.service }}
           DIR: ${{ matrix.dir }}
         run: docker build -t "shop-${SERVICE}:ci" "$DIR"
 
       - name: Check size budget
+        if: ${{ contains(fromJSON(needs.changes.outputs.services), matrix.service) }}
         env:
           SERVICE: ${{ matrix.service }}
           BUDGET_MB: ${{ matrix.budget_mb }}

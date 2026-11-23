@@ -45,6 +45,8 @@ jobs:
             dir: order-service
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so we can find the last commit that touched each service
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
@@ -56,21 +58,72 @@ jobs:
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push (skip if tag already exists)
+      # Only rebuild a service when its own folder changed.
+      # Unchanged services reuse the image built for the last commit that touched
+      # their folder, and that image is simply re-tagged with this commit's SHA
+      # (no rebuild, no upload), so deploy.sh can keep using one IMAGE_TAG.
+      - name: Build and push only if this service changed
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
           SERVICE: ${{ matrix.service }}
           DIR: ${{ matrix.dir }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
+          set -euo pipefail
           repo="shoplite/${SERVICE}"
-          image="${REGISTRY}/${repo}:${TAG}"
-          if aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
-            echo "$image already exists, skipping push"
+
+          exists() {
+            aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$1" >/dev/null 2>&1
+          }
+
+          build_push() {
+            docker build --platform linux/amd64 -t "${REGISTRY}/${repo}:$1" "$DIR"
+            docker push "${REGISTRY}/${repo}:$1"
+          }
+
+          # 1. This commit's tag already in ECR (e.g. workflow re-run) -> nothing to do.
+          if exists "$TAG"; then
+            echo "${repo}:${TAG} already exists, nothing to do"
             exit 0
           fi
-          docker build --platform linux/amd64 -t "$image" "$DIR"
-          docker push "$image"
+
+          # 2. Last commit that changed this service's folder.
+          SRC_TAG=$(git log -1 --format=%H -- "$DIR" | cut -c1-7)
+          if [ -z "$SRC_TAG" ] || [ "$SRC_TAG" = "$TAG" ]; then
+            echo "${SERVICE} changed in this commit -> building ${TAG}"
+            build_push "$TAG"
+            exit 0
+          fi
+
+          # 3. Make sure the image for that commit exists (build it once if not).
+          if exists "$SRC_TAG"; then
+            echo "${SERVICE} unchanged since ${SRC_TAG} -> skipping build"
+          else
+            echo "${SERVICE} unchanged since ${SRC_TAG}, but that image is missing -> building it once"
+            build_push "$SRC_TAG"
+          fi
+
+          # 4. Re-tag the existing image with this commit's SHA (no rebuild, no upload).
+          out=$(aws ecr batch-get-image --repository-name "$repo" \
+                  --image-ids imageTag="$SRC_TAG" \
+                  --accepted-media-types \
+                    application/vnd.docker.distribution.manifest.v2+json \
+                    application/vnd.docker.distribution.manifest.list.v2+json \
+                    application/vnd.oci.image.manifest.v1+json \
+                    application/vnd.oci.image.index.v1+json \
+                  --output json)
+          manifest=$(jq -r '.images[0].imageManifest' <<<"$out")
+          media_type=$(jq -r '.images[0].imageManifestMediaType' <<<"$out")
+
+          if [ -n "$manifest" ] && [ "$manifest" != "null" ] && \
+             aws ecr put-image --repository-name "$repo" --image-tag "$TAG" \
+               --image-manifest "$manifest" --image-manifest-media-type "$media_type" >/dev/null; then
+            echo "Re-tagged ${repo}:${SRC_TAG} as ${TAG}"
+          else
+            # Safety net: if re-tagging fails for any reason, fall back to the old behaviour.
+            echo "::warning::Re-tag failed for ${repo}, falling back to a full build of ${TAG}"
+            build_push "$TAG"
+          fi
 
   deploy:
     needs: [prepare, build-push]
