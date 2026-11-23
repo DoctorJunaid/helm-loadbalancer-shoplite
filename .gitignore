@@ -1,23 +1,17 @@
-# Environment variables & secrets (CRITICAL: Rule 1 - No secrets in Git)
+# secrets
 .env
-.env.local
-.env.*.local
-*.pem
-*.key
 
-# Dependencies & Build artifacts
+# node
 node_modules/
 dist/
-build/
-target/
-*.class
-*.jar
-*.war
 
-# OS & Editor files
-.DS_Store
-Thumbs.db
+# java
+target/
+
+# go
+inventory-service/inventory-service
+
+# editors / OS
 .idea/
 .vscode/
-*.swp
-*~
+.DS_Store
