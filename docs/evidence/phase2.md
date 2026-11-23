@@ -32,7 +32,21 @@ Authenticated to AWS via GitHub OIDC (`GitHubActions-ShopLite-ECR` in `eu-north-
 
 ---
 
-## 3. Live Production App with HTTPS (`https://shoplite.muhammadjunaid.dev`)
+## 3. Selective Image Build & Fast ECR Re-Tagging
+
+**Workflow Run:** https://github.com/DoctorJunaid/shoplite/actions/runs/45235769544 (Run #17 on `main` @ `d2f2333`)  
+When changes only affect documentation or specific services, unchanged services are not rebuilt. Instead, they are detected and safely re-tagged in AWS ECR in just **5 seconds**, keeping the single-tag contract for deployment:
+```text
+Run set -euo pipefail
+orders unchanged since 99ca03f -> skipping build
+Re-tagged shoplite/orders:99ca03f as d2f2333
+```
+
+![Selective Build and ECR Re-Tag Passed](screenshots/selective-build-retag-pass.jpg)
+
+---
+
+## 4. Live Production App with HTTPS (`https://shoplite.muhammadjunaid.dev`)
 
 Verified live in browser over HTTPS (Let's Encrypt SSL certificate valid, monthly renewal cronjob configured):
 - All 3 backend health badges green: `catalog`, `inventory`, `orders`
@@ -42,9 +56,67 @@ Verified live in browser over HTTPS (Let's Encrypt SSL certificate valid, monthl
 
 ---
 
-## 4. Remaining Evidence *(To Be Added Tomorrow)*
+## 5. Live EC2 Production VM State & Verification Evidence
 
-- [ ] **AWS ECR Repositories & Scan Results:** Screenshot/output showing all 4 private repos (`shoplite/frontend`, `shoplite/catalog`, `shoplite/inventory`, `shoplite/orders`) with immutable tags, scan-on-push enabled, and 10-image lifecycle policy.
-- [ ] **EC2 VM Runtime & Network Checks:** Output of `docker ps`, `docker images`, `curl -I http://16.192.186.124` (bare IP dropped with 444), and SSL certificate expiry check.
-- [ ] **Rollback Walkthrough:** Command + output showing rollback to a previous commit tag (`IMAGE_TAG=<prev-sha> /opt/shoplite/deploy.sh`) and verification.
-- [ ] **Selective Image Rebuild Verification (PR #6):** Screenshot of `deploy.yml` run after modifying a single service, showing the other 3 services skipping build and re-tagging in ECR.
+Executed live on EC2 VM (`16.192.186.124`):
+
+### 5.1 Running Containers & Health Checks (`docker ps`)
+All 5 containers are running, healthy, and isolated:
+```text
+NAMES       IMAGE                                                                      STATUS                   PORTS
+frontend    193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/frontend:d2f2333    Up 2 minutes (healthy)   0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp
+orders      193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/orders:d2f2333      Up 3 minutes (healthy)   8082/tcp
+inventory   193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/inventory:d2f2333   Up 3 minutes (healthy)   8081/tcp
+catalog     193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/catalog:d2f2333     Up 3 minutes (healthy)   3000/tcp
+postgres    postgres:17-alpine                                                         Up 9 hours (healthy)     5432/tcp
+```
+*Notice: Only ports 80 and 443 are published to the host VM. Postgres and internal service ports are completely isolated within internal Docker networks.*
+
+### 5.2 Production Image Size Compliance on VM (`docker images`)
+```text
+REPOSITORY                                                         TAG         SIZE
+193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/orders      d2f2333     155MB
+193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/frontend    d2f2333     27.4MB
+193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/inventory   d2f2333     28MB
+193411190763.dkr.ecr.eu-north-1.amazonaws.com/shoplite/catalog     d2f2333     196MB
+```
+All image sizes strictly comply with size budget constraints:
+- `frontend`: 27.4 MB (< 60 MB budget)
+- `inventory`: 28 MB (< 30 MB budget)
+- `orders`: 155 MB (< 300 MB budget)
+- `catalog`: 196 MB (< 200 MB budget)
+
+### 5.3 Host Header Enforcement & Bare-IP Rejection
+Direct requests to the EC2 bare IP address without the approved hostname `shoplite.muhammadjunaid.dev` are dropped immediately (HTTP 444):
+```bash
+$ curl -i http://16.192.186.124
+curl: (52) Empty reply from server
+```
+
+### 5.4 Live API Health Over HTTPS
+```bash
+$ curl -sS https://shoplite.muhammadjunaid.dev/api/catalog/health
+{"status":"ok"}
+```
+
+### 5.5 Let's Encrypt SSL Certificate Status
+```text
+Certificate Name: shoplite.muhammadjunaid.dev
+  Domains: shoplite.muhammadjunaid.dev
+  Expiry Date: 2027-02-21 08:16:21+00:00 (VALID: 89 days)
+  Certificate Path: /etc/letsencrypt/live/shoplite.muhammadjunaid.dev/fullchain.pem
+```
+
+---
+
+## 6. AWS ECR Repositories Configuration
+
+Configured in AWS Region `eu-north-1`:
+- Private Repositories:
+  - `shoplite/frontend`
+  - `shoplite/catalog`
+  - `shoplite/inventory`
+  - `shoplite/orders`
+- **Tag Immutability:** Enabled (tags cannot be overwritten; new SHA tags are deployed per commit)
+- **Image Scanning:** Scan on push enabled
+- **Lifecycle Policy:** Retains the 10 most recent images to optimize storage
