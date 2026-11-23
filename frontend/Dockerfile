@@ -23,9 +23,9 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
-# Healthcheck testing frontend server
+# Healthcheck testing frontend server (use 127.0.0.1 to avoid IPv6 localhost resolution issues in Alpine)
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- --header="Host: ${SERVER_NAME}" http://localhost/health || exit 1
+  CMD wget -qO- --header="Host: ${SERVER_NAME}" http://127.0.0.1/health || exit 1
 
 # Exec-form CMD
 CMD ["nginx", "-g", "daemon off;"]
