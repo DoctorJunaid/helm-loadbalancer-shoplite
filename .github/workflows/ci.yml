@@ -2,27 +2,65 @@ name: CI
 
 on:
   pull_request:
-    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
+  lint:
+    name: hadolint ${{ matrix.dockerfile }}
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile:
+          - frontend/Dockerfile
+          - catalog-service/Dockerfile
+          - inventory-service/Dockerfile
+          - order-service/Dockerfile
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ${{ matrix.dockerfile }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+  build:
+    name: build ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: frontend
+            dir: frontend
+            budget_mb: 60
+          - service: catalog
+            dir: catalog-service
+            budget_mb: 200
+          - service: inventory
+            dir: inventory-service
+            budget_mb: 30
+          - service: orders
+            dir: order-service
+            budget_mb: 300
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Build catalog-service
-        run: docker build -t catalog-service ./catalog-service
+      - name: Build image
+        env:
+          SERVICE: ${{ matrix.service }}
+          DIR: ${{ matrix.dir }}
+        run: docker build -t "shop-${SERVICE}:ci" "$DIR"
 
-      - name: Build order-service
-        run: docker build -t order-service ./order-service
-
-      - name: Build inventory-service
-        run: docker build -t inventory-service ./inventory-service
-
-      - name: Build frontend
-        run: docker build -t frontend ./frontend
+      - name: Check size budget
+        env:
+          SERVICE: ${{ matrix.service }}
+          BUDGET_MB: ${{ matrix.budget_mb }}
+        run: |
+          size=$(docker image inspect "shop-${SERVICE}:ci" --format '{{.Size}}')
+          limit=$((BUDGET_MB * 1000000))
+          echo "shop-${SERVICE}: $((size / 1000000)) MB (budget ${BUDGET_MB} MB)"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::shop-${SERVICE} is over its size budget"
+            exit 1
+          fi
