@@ -109,7 +109,19 @@ Certificate Name: shoplite.muhammadjunaid.dev
 
 ---
 
-## 6. AWS ECR Repositories Configuration
+## 6. GitHub Branch Protection & Governance
+
+**Repository:** `DoctorJunaid/shoplite`  
+Branch protection ruleset (`Protect main`) is configured and **Active** on the default branch:
+- **Restrict deletions:** Enabled
+- **Block force pushes:** Enabled (`git push --force` blocked)
+- **Require pull request before merging:** Enabled (requires 1 review approval, dismisses stale approvals on new commits)
+
+![Branch Ruleset Active](screenshots/github-branch-ruleset-active.png)
+
+---
+
+## 7. AWS ECR Repositories Configuration
 
 Configured in AWS Region `eu-north-1`:
 - Private Repositories:
