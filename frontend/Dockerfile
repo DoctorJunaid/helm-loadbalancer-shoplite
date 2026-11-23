@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # Multi-stage build for React frontend (Budget < 60 MB)
-FROM node:20.18.0-alpine3.20 AS builder
+FROM node:22.14.0-alpine3.20 AS builder
 
 WORKDIR /app
-COPY package*.json ./
+COPY package.json ./
 RUN npm install
 
 COPY . ./
