@@ -94,8 +94,10 @@ jobs:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key "$VM_USER@$VM_HOST" "mkdir -p /opt/shoplite/db"
+          ssh -i ~/.ssh/deploy_key "$VM_USER@$VM_HOST" "mkdir -p /opt/shoplite/db /opt/shoplite/scripts"
           scp -i ~/.ssh/deploy_key scripts/deploy.sh "$VM_USER@$VM_HOST:/opt/shoplite/deploy.sh"
+          scp -i ~/.ssh/deploy_key scripts/setup-ssl.sh "$VM_USER@$VM_HOST:/opt/shoplite/scripts/setup-ssl.sh"
+          scp -i ~/.ssh/deploy_key scripts/renew-ssl.sh "$VM_USER@$VM_HOST:/opt/shoplite/scripts/renew-ssl.sh"
           scp -i ~/.ssh/deploy_key db/init.sql "$VM_USER@$VM_HOST:/opt/shoplite/db/init.sql"
 
       - name: Run deploy.sh with this commit

@@ -8,12 +8,10 @@ WORKDIR /app
 COPY pom.xml ./
 RUN mvn dependency:go-offline -B
 
-# Copy source and build executable fat JAR
+# Copy source, build executable fat JAR, and create minimal custom JRE with jlink
 COPY src/ ./src/
-RUN mvn clean package -DskipTests
-
-# Build a minimal custom JRE with jlink to guarantee < 300 MB budget
-RUN $JAVA_HOME/bin/jlink \
+RUN mvn clean package -DskipTests && \
+    "$JAVA_HOME/bin/jlink" \
     --add-modules java.base,java.logging,java.naming,java.desktop,java.management,java.security.jgss,java.instrument,java.sql,jdk.unsupported \
     --strip-debug \
     --no-man-pages \
@@ -28,7 +26,7 @@ ENV JAVA_HOME=/opt/java/openjdk
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 # Copy custom slim runtime from builder
-COPY --from=builder /javaruntime $JAVA_HOME
+COPY --from=builder /javaruntime /opt/java/openjdk
 
 # Non-root user
 RUN adduser -D -u 1000 appuser

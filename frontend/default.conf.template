@@ -10,6 +10,11 @@ server {
     listen 80;
     server_name ${SERVER_NAME};
 
+    # Let's Encrypt Certbot ACME challenge for SSL issuance & monthly renewal
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
     # Health endpoint for frontend
     location = /health {
         access_log off;
