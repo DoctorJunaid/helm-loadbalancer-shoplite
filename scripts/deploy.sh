@@ -7,7 +7,7 @@ export MSYS_NO_PATHCONV=1
 # Rule 1: Refuse to run without IMAGE_TAG
 : "${IMAGE_TAG:?ERROR: IMAGE_TAG environment variable is required. Example: IMAGE_TAG=abc1234 ./scripts/deploy.sh}"
 
-AWS_REGION="${AWS_REGION:-ap-south-1}"
+AWS_REGION="${AWS_REGION:-eu-north-1}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
