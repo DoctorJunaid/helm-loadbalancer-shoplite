@@ -15,13 +15,14 @@ FROM nginx:1.27.2-alpine-slim
 # Set default SERVER_NAME if not supplied
 ENV SERVER_NAME=shoplite.test
 
-# Copy nginx template configuration for dynamic SERVER_NAME replacement
+# Copy nginx template configuration and SSL auto-enabler entrypoint
 COPY default.conf.template /etc/nginx/templates/default.conf.template
+COPY 40-enable-ssl.sh /docker-entrypoint.d/40-enable-ssl.sh
 
 # Copy compiled static HTML/JS/CSS assets
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 80 443
 
 # Healthcheck testing frontend server (use 127.0.0.1 to avoid IPv6 localhost resolution issues in Alpine)
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \

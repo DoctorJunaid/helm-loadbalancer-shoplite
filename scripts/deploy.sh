@@ -101,10 +101,14 @@ deploy_backend inventory
 deploy_backend orders
 
 echo "== [5/6] Rolling update: Replacing frontend =="
+sudo mkdir -p /etc/letsencrypt /var/www/certbot
 docker rm -f frontend >/dev/null 2>&1 || true
 docker run -d --name frontend \
   --network frontend-net \
   -p 80:80 \
+  -p 443:443 \
+  -v /etc/letsencrypt:/etc/letsencrypt:ro \
+  -v /var/www/certbot:/var/www/certbot \
   -e SERVER_NAME="$SERVER_NAME" \
   --restart unless-stopped \
   "$REGISTRY/shoplite/frontend:$IMAGE_TAG" >/dev/null
