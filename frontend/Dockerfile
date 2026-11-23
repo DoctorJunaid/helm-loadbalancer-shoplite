@@ -10,7 +10,7 @@ COPY . ./
 RUN npm run build
 
 # Runner stage using minimal Nginx
-FROM nginx:1.27.2-alpine
+FROM nginx:1.27.2-alpine-slim
 
 # Set default SERVER_NAME if not supplied
 ENV SERVER_NAME=shoplite.test
