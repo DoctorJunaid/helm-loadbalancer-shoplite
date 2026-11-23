@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# Multi-stage build for React frontend (Budget < 60 MB)
+FROM node:20.18.0-alpine3.20 AS builder
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+
+COPY . ./
+RUN npm run build
+
+# Runner stage using minimal Nginx
+FROM nginx:1.27.2-alpine
+
+# Set default SERVER_NAME if not supplied
+ENV SERVER_NAME=shoplite.test
+
+# Copy nginx template configuration for dynamic SERVER_NAME replacement
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+
+# Copy compiled static HTML/JS/CSS assets
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+EXPOSE 80
+
+# Healthcheck testing frontend server
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- --header="Host: ${SERVER_NAME}" http://localhost/health || exit 1
+
+# Exec-form CMD
+CMD ["nginx", "-g", "daemon off;"]

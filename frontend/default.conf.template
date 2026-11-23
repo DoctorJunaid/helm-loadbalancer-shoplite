@@ -1,0 +1,50 @@
+# Default server block: reject requests with unknown Host header (including bare IP) with 444
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+# Main application server block for the configured domain
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+
+    # Health endpoint for frontend
+    location = /health {
+        access_log off;
+        default_type application/json;
+        return 200 '{"status":"ok"}';
+    }
+
+    # Serve built static React files
+    location / {
+        root /usr/share/nginx/html;
+        index index.html index.htm;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Proxy /api/catalog/... -> http://catalog:3000/...
+    location /api/catalog/ {
+        proxy_pass http://catalog:3000/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Proxy /api/inventory/... -> http://inventory:8081/...
+    location /api/inventory/ {
+        proxy_pass http://inventory:8081/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Proxy /api/orders/... -> http://orders:8082/...
+    location /api/orders/ {
+        proxy_pass http://orders:8082/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
