@@ -26,7 +26,7 @@ const HARDWARE_SPECS = {
     feel: 'Tactile hot-swap switches',
     connectivity: 'Tri-mode wireless & USB-C',
     finish: 'Anodized charcoal aluminum',
-    hotspot: { top: '80%', left: '70%' },
+    hotspot: { top: '91%', left: '71%' },
   },
   mouse: {
     category: 'Input',
@@ -34,7 +34,7 @@ const HARDWARE_SPECS = {
     feel: 'Ergonomic palm contour',
     connectivity: 'Low-latency wireless & USB-C',
     finish: 'Matte slate soft-touch shell',
-    hotspot: { top: '82%', left: '88%' },
+    hotspot: { top: '94%', left: '88.5%' },
   },
   monitor: {
     category: 'Displays',
@@ -42,7 +42,7 @@ const HARDWARE_SPECS = {
     feel: 'Flicker-free matte glass',
     connectivity: 'Single-cable 96W USB-C',
     finish: 'Brushed aluminum stand',
-    hotspot: { top: '44%', left: '68%' },
+    hotspot: { top: '47%', left: '66.5%' },
   },
 };
 
@@ -591,10 +591,9 @@ export default function App() {
             navigateTo('overview');
           }}
         >
-          <span className="brand-mark">
-            <Icon name="sliders" size={16} />
+          <span className="brand-word">
+            Shop<span className="brand-word-serif">Lite</span>
           </span>
-          <span className="brand-word">ShopLite</span>
         </a>
 
         <nav className="topbar-nav-wrap" aria-label="Primary navigation">
@@ -628,11 +627,12 @@ export default function App() {
         <div className="topbar-actions">
           <a
             href="#telemetry"
-            className="cluster-pill tabular"
+            className="status-strip tabular"
             onClick={(e) => {
               e.preventDefault();
               navigateTo('telemetry');
             }}
+            title="Service telemetry and latency"
           >
             <span
               className={`svc-dot ${
@@ -643,7 +643,7 @@ export default function App() {
                     : ''
               }`}
             />
-            <span>
+            <span className="status-strip-text">
               {healthyServices.length}/{SERVICES.length} online{avgRtt ? ` · ${avgRtt}ms` : ''}
             </span>
           </a>
@@ -678,68 +678,66 @@ export default function App() {
       </header>
 
       <main className="page-canvas">
-        {/* ── Hero Section ─────────────────────────────────────────────── */}
-        <section id="overview" className="hero-card">
-          <div className="hero-left">
-            <span className="hero-badge">Curated workspace essentials</span>
+        {/* ── Hero Section (Full Image Background with Text Layered Over) ── */}
+        <section id="overview" className="hero-card hero-overlay-card">
+          <img
+            src="/images/hero-desk.webp"
+            alt="Sunlit workspace desk featuring monitor, sage mechanical keyboard, and wireless mouse"
+            className="hero-backdrop-img"
+            width={1280}
+            height={714}
+          />
 
-            <div>
-              <h1 className="hero-headline">
-                Calm, tactile <em>hardware</em> for everyday focus
-              </h1>
-              <p className="hero-lead">
-                Thoughtfully engineered keyboards, mice, and displays backed by live inventory and
-                instant order fulfillment.
-              </p>
-              <div className="hero-cta-row">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => navigateTo('collection')}
-                >
-                  <span>Shop collection</span>
-                  <Icon name="arrow-right" size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-surface"
-                  onClick={() => {
-                    if (soundOn) haptics.tap();
-                    setBagOpen(true);
-                  }}
-                >
-                  View bag ({bagCount})
-                </button>
+          <div className="hero-overlay-content">
+            <div className="hero-glass-panel">
+              <div className="hero-content">
+                <span className="hero-kicker">Precision Studio Hardware</span>
+                <h1 className="hero-headline">
+                  Hardware built for <em>focus</em>
+                </h1>
+                <p className="hero-lead">
+                  Tactile mechanical keyboards, quiet contoured mice, and anti-glare displays. Calibrated for performance.
+                </p>
+                <div className="hero-cta-row">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => navigateTo('collection')}
+                  >
+                    <span>Explore Catalog</span>
+                    <Icon name="arrow-right" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-surface"
+                    onClick={() => {
+                      if (soundOn) haptics.tap();
+                      setBagOpen(true);
+                    }}
+                  >
+                    View bag ({bagCount})
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="hero-quick-picks" aria-label="Quick hardware selector">
-              {products.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`quick-pick-pill tabular ${heroProduct?.id === p.id ? 'active' : ''}`}
-                  onClick={() => {
-                    if (soundOn) haptics.tap();
-                    setActiveHeroId(p.id);
-                    setActiveSpecimenId(p.id);
-                  }}
-                >
-                  {p.name} · {formatPrice(p.price)}
-                </button>
-              ))}
+              <div className="hero-meta-strip" aria-live="polite">
+                <div className="hero-meta-col">
+                  <span className="hero-meta-label">Hardware Focus</span>
+                  <span className="hero-meta-value">
+                    {heroProduct ? `${heroProduct.name} · ${formatPrice(heroProduct.price)}` : 'Studio Desk'}
+                  </span>
+                </div>
+                <div className="hero-meta-col">
+                  <span className="hero-meta-label">Stock Status</span>
+                  <span className="hero-meta-value tabular">
+                    {heroProduct?.stock != null ? `${heroProduct.stock} units ready` : 'Available'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="hero-right">
-            <img
-              src="/images/hero-desk.webp"
-              alt="Sunlit workspace desk featuring monitor, sage mechanical keyboard, and wireless mouse"
-              className="hero-stage-img"
-              width={1280}
-              height={714}
-            />
-
+          <div className="hero-hotspots-layer" aria-label="Interactive hardware stage">
             {products.map((p, idx) => {
               const spec = getSpec(p.name);
               const active = heroProduct?.id === p.id;
@@ -757,6 +755,7 @@ export default function App() {
                   }}
                 >
                   {idx + 1}
+                  <span className="hotspot-tooltip">{p.name} · {formatPrice(p.price)}</span>
                 </button>
               );
             })}
@@ -790,10 +789,10 @@ export default function App() {
           <div className="storefront-head">
             <div>
               <h2 className="section-heading">
-                Bestselling <em>Essentials</em>
+                Desk <em>Essentials</em>
               </h2>
               <p className="section-sub">
-                Live pricing and stock counts synchronized directly with PostgreSQL.
+                Calibrated hardware. In stock and ready to ship.
               </p>
             </div>
 
@@ -902,15 +901,6 @@ export default function App() {
                       <article key={p.id} className="product-card">
                         <div className="product-media">
                           <ProductVisual name={p.name} />
-                          <span className={`stock-pill tabular ${out ? 'out' : low ? 'low' : ''}`}>
-                            {!knownStock
-                              ? 'Checking stock'
-                              : out
-                                ? 'Sold out'
-                                : low
-                                  ? `Only ${stock} left`
-                                  : `${stock} in stock`}
-                          </span>
                         </div>
 
                         <div className="product-body">
@@ -918,6 +908,20 @@ export default function App() {
                             <h3 className="product-title">{p.name}</h3>
                             <span className="product-price tabular">{formatPrice(p.price)}</span>
                           </div>
+
+                          <div className={`product-stock-row tabular ${out ? 'out' : low ? 'low' : ''}`}>
+                            <span className={`stock-dot ${out ? 'out' : low ? 'low' : 'ok'}`} />
+                            <span>
+                              {!knownStock
+                                ? 'Checking stock'
+                                : out
+                                  ? 'Sold out'
+                                  : low
+                                    ? `Only ${stock} units left`
+                                    : `${stock} units available`}
+                            </span>
+                          </div>
+
                           <p className="product-desc">{spec.desc}</p>
 
                           <div className="product-controls">
@@ -993,9 +997,9 @@ export default function App() {
         {/* ── Deep Evergreen Craftsmanship Spotlight ───────────────────── */}
         <section id="engineering" className="canopy-section">
           <div>
-            <p className="canopy-kicker">Material craft</p>
+            <p className="canopy-kicker">Material Architecture</p>
             <h2 className="canopy-heading">
-              Designed for <em>quiet</em> precision
+              Engineered for <em>precision</em>
             </h2>
 
             <div className="specimen-tabs" role="tablist" aria-label="Product craft details">
@@ -1087,9 +1091,9 @@ export default function App() {
           <div className="band-header">
             <div>
               <h2 className="section-heading">
-                Recent <em>Orders</em>
+                Order <em>Ledger</em>
               </h2>
-              <p className="section-sub">Live records persisted by the Java orders service.</p>
+              <p className="section-sub">Verified orders processed by Java and persisted in PostgreSQL.</p>
             </div>
 
             <div className="band-meta tabular">
@@ -1165,9 +1169,9 @@ export default function App() {
           <div className="band-header">
             <div>
               <h2 className="section-heading">
-                Service <em>Status</em>
+                System <em>Telemetry</em>
               </h2>
-              <p className="section-sub">Real-time health checks polled every 5 seconds via Nginx.</p>
+              <p className="section-sub">Live microservices latency and upstream gateway routing.</p>
             </div>
             <div className="band-meta">
               <Icon name="activity" size={15} />
@@ -1178,23 +1182,59 @@ export default function App() {
           <div className="telemetry-grid">
             {SERVICES.map((s) => {
               const st = status[s.id];
-              const stateClass = !st ? 'pending' : st.ok ? 'up' : 'down';
-              const stateText = !st ? 'Checking' : st.ok ? `Healthy · ${st.ms}ms` : 'Offline';
+              const isHealthy = st?.ok;
+              const stateClass = !st ? 'pending' : isHealthy ? 'up' : 'down';
+              const latencyMs = st?.ms ?? null;
+              const barWidth = latencyMs ? Math.min(100, Math.max(12, Math.round((latencyMs / 120) * 100))) : 20;
+
               return (
                 <div key={s.id} className="telemetry-card">
-                  <div className="telemetry-top">
+                  <div className="telemetry-header">
                     <div>
-                      <h3 className="telemetry-name">{s.label}</h3>
+                      <div className="telemetry-title-row">
+                        <h3 className="telemetry-name">{s.label}</h3>
+                        <span className="telemetry-port-pill mono">:{s.route.split(':')[1]}</span>
+                      </div>
                       <p className="telemetry-stack">{s.role}</p>
                     </div>
-                    <span className={`telemetry-badge tabular ${stateClass}`}>
+
+                    <div className={`telemetry-status-tag ${stateClass}`}>
                       <span className={`svc-dot ${stateClass}`} />
-                      {stateText}
-                    </span>
+                      <span className="telemetry-status-label">
+                        {!st ? 'CHECKING' : isHealthy ? 'OPERATIONAL' : 'DEGRADED'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="telemetry-route">
-                    <span>Internal upstream</span>
-                    <span className="mono">{s.route}</span>
+
+                  <div className="telemetry-metrics">
+                    <div className="telemetry-metric-item">
+                      <span className="metric-label">Latency</span>
+                      <span className="metric-value mono tabular">
+                        {latencyMs ? `${latencyMs}ms` : '—'}
+                      </span>
+                    </div>
+                    <div className="telemetry-metric-item">
+                      <span className="metric-label">Protocol</span>
+                      <span className="metric-value mono">HTTP/REST</span>
+                    </div>
+                    <div className="telemetry-metric-item">
+                      <span className="metric-label">Health</span>
+                      <span className="metric-value mono">
+                        {isHealthy ? '200 OK' : !st ? 'Polling' : 'Error'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="telemetry-latency-track" aria-hidden="true">
+                    <div
+                      className={`telemetry-latency-fill ${stateClass}`}
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  </div>
+
+                  <div className="telemetry-footer">
+                    <span className="telemetry-footer-label">Upstream Gateway</span>
+                    <code className="telemetry-route-code mono">{s.route}</code>
                   </div>
                 </div>
               );
