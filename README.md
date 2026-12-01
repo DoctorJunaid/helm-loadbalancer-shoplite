@@ -48,3 +48,69 @@ calls its own `/health` and exits 0/1, for use in a distroless `HEALTHCHECK`.
 - [ ] `scripts/push.sh`, `scripts/deploy.sh`
 - [ ] `.github/workflows/ci.yml`, `deploy.yml`
 - [ ] `docs/evidence/`
+
+## Kubernetes Deployment (`k8s/`)
+
+Repository: https://github.com/DoctorJunaid/k8-shoplite
+
+ShopLite runs in the `shoplite` namespace with 9 Pods: `postgres-0` (`StatefulSet` + `1Gi` PVC), 2 replicas each for `catalog`, `inventory`, `orders`, and `frontend`, and `NetworkPolicy` isolation enforced by Calico.
+
+### 1. Prepare the Cluster
+
+```bash
+minikube start -p shoplite --driver=docker --cni=calico --nodes=3 --kubernetes-version=v1.37.0
+export FRONTEND="$(minikube ip -p shoplite):30080"
+```
+
+### 2. Create the Namespace & Secrets
+
+Never commit real Secrets to Git (see [`docs/secrets.example.yaml`](docs/secrets.example.yaml) for the dummy shape):
+
+```bash
+kubectl apply -f k8s/00-namespace.yaml
+
+# Database credentials
+kubectl create secret generic shoplite-db \
+  --namespace=shoplite \
+  --from-literal=POSTGRES_USER=shop \
+  --from-literal=POSTGRES_PASSWORD=<your-password> \
+  --from-literal=POSTGRES_DB=shopdb \
+  --from-literal=DB_USER=shop \
+  --from-literal=DB_PASSWORD=<your-password>
+
+# ECR image pull secret (expires every 12 hours; re-run to refresh)
+kubectl create secret docker-registry ecr-pull \
+  --namespace=shoplite \
+  --docker-server=<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com \
+  --docker-username=AWS \
+  --docker-password="$(aws ecr get-login-password --region <AWS_REGION>)"
+```
+
+*(If running locally without ECR, load the local images with `minikube -p shoplite image load <image>`.)*
+
+### 3. Deploy & Open the Shop
+
+```bash
+kubectl apply -f k8s/
+kubectl get pods -n shoplite -w
+```
+
+Wait until all 9 Pods show `Running` and `READY 1/1`, then access the shop:
+
+```bash
+# On a remote VM, forward port 8080 from your laptop:
+ssh -N -L 8080:$(minikube ip -p shoplite):30080 YOU@VM_IP
+# Then open http://localhost:8080 (or http://$FRONTEND locally)
+```
+
+### 4. Verify & Tear Down
+
+```bash
+# Run all 12 verification tests and save output to docs/evidence/k8s-tests.md
+./scripts/k8s-test.sh
+
+# Tear down the entire ShopLite deployment
+kubectl delete namespace shoplite
+```
+
+![ShopLite on Kubernetes](docs/evidence/screenshots/k8s-shop.jpg)
