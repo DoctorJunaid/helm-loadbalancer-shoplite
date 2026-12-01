@@ -114,3 +114,25 @@ kubectl delete namespace shoplite
 ```
 
 ![ShopLite on Kubernetes](docs/evidence/screenshots/k8s-shop.jpg)
+
+## Helm + MetalLB + Traefik Ingress (`charts/shoplite/`)
+
+Repository: https://github.com/DoctorJunaid/helm-loadbalancer-shoplite
+
+### Architecture & Routing
+* **MetalLB (`metallb-system`):** Assigns `LoadBalancer` IP `172.20.0.200` from `first-pool` (`172.20.0.200-172.20.0.250`) to Traefik.
+* **Traefik (`traefik`):** Routes HTTP traffic to internal `ClusterIP` Services:
+  * **Domain-based:** `shop.local` $\rightarrow$ `frontend:80` | `api.shop.local` $\rightarrow$ backend services
+  * **Path-based (`api.shop.local`):** `/products` $\rightarrow$ `catalog:3000`, `/stock` $\rightarrow$ `inventory:8081`, `/orders` $\rightarrow$ `orders:8082`
+* **Helm (`charts/shoplite/`):** Packages `01-config.yaml` through `50-network-policies.yaml` with configurable `values.yaml` (`replicas`, `images`, `frontendService.type`, `ingress`).
+
+### Deploy, Upgrade & Rollback with Helm
+```bash
+helm lint charts/shoplite
+helm upgrade --install shoplite ./charts/shoplite --namespace shoplite --create-namespace
+helm upgrade shoplite ./charts/shoplite -n shoplite --set replicas.catalog=3
+helm history shoplite -n shoplite
+helm rollback shoplite 1 -n shoplite
+```
+
+![ShopLite via Traefik Ingress](docs/evidence/screenshots/helm-ingress-shop.png)

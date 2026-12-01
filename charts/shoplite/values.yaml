@@ -1,0 +1,19 @@
+replicas:
+  catalog: 2
+  inventory: 2
+  orders: 2
+  frontend: 2
+
+images:
+  catalog: shoplite-catalog-service:v1
+  inventory: shoplite-inventory-service:v1
+  orders: shoplite-order-service:v1
+  frontend: shoplite-frontend:v1
+
+frontendService:
+  type: ClusterIP
+
+ingress:
+  className: traefik
+  shopHost: shop.local
+  apiHost: api.shop.local
