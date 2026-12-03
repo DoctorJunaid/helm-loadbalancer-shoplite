@@ -20,7 +20,14 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    - ports:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              app: loadgen
+      ports:
         - protocol: TCP
           port: 80
 ---
@@ -43,9 +50,6 @@ spec:
         - podSelector:
             matchLabels:
               app: orders
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: traefik
       ports:
         - protocol: TCP
           port: 3000
@@ -69,9 +73,6 @@ spec:
         - podSelector:
             matchLabels:
               app: orders
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: traefik
       ports:
         - protocol: TCP
           port: 8081
@@ -92,9 +93,6 @@ spec:
         - podSelector:
             matchLabels:
               app: frontend
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: traefik
       ports:
         - protocol: TCP
           port: 8082
@@ -122,6 +120,9 @@ spec:
         - podSelector:
             matchLabels:
               app: orders
+        - podSelector:
+            matchLabels:
+              app: db-backup
       ports:
         - protocol: TCP
           port: 5432

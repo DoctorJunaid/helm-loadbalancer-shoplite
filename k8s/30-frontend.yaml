@@ -6,7 +6,6 @@ metadata:
   name: frontend
   namespace: shoplite
 spec:
-  replicas: 2
   selector:
     matchLabels:
       app: frontend
@@ -76,11 +75,10 @@ metadata:
 spec:
   ports:
   - name: 80-80
-    nodePort: 30080
     port: 80
     protocol: TCP
     targetPort: 80
   selector:
     app: frontend
-  type: NodePort
+  type: ClusterIP
 

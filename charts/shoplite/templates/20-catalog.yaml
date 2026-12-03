@@ -6,7 +6,6 @@ metadata:
   name: catalog
   namespace: shoplite
 spec:
-  replicas: {{ .Values.replicas.catalog }}
   selector:
     matchLabels:
       app: catalog
@@ -15,13 +14,17 @@ spec:
       labels:
         app: catalog
     spec:
+      {{- if .Values.imagePullSecret.enabled }}
+      imagePullSecrets:
+        - name: {{ .Values.imagePullSecret.name }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
       containers:
         - name: catalog
-          image: {{ .Values.images.catalog }}
-          imagePullPolicy: IfNotPresent
+          image: "{{ .Values.images.catalog.repository }}:{{ .Values.images.catalog.tag }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
           ports:
             - containerPort: 3000
           envFrom:
@@ -51,12 +54,7 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
           resources:
-            requests:
-              cpu: "50m"
-              memory: "64Mi"
-            limits:
-              cpu: "250m"
-              memory: "192Mi"
+            {{- toYaml .Values.resources.catalog | nindent 12 }}
 ---
 apiVersion: v1
 kind: Service

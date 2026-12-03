@@ -1,0 +1,20 @@
+# Cluster-specific overrides for local kind/minikube
+imagePullSecret:
+  enabled: false
+
+images:
+  pullPolicy: IfNotPresent
+
+ingress:
+  className: traefik
+  host: shoplite.test
+
+hpa:
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 60
+
+backup:
+  schedule: "0 2 * * *"
+  timeZone: "Asia/Karachi"
+  retention: 7

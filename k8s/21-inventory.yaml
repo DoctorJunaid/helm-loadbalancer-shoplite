@@ -6,7 +6,6 @@ metadata:
   name: inventory
   namespace: shoplite
 spec:
-  replicas: 2
   selector:
     matchLabels:
       app: inventory
@@ -53,10 +52,10 @@ spec:
           resources:
             requests:
               cpu: "50m"
-              memory: "64Mi"
+              memory: "32Mi"
             limits:
               cpu: "250m"
-              memory: "192Mi"
+              memory: "64Mi"
 ---
 apiVersion: v1
 kind: Service

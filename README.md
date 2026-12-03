@@ -136,3 +136,48 @@ helm rollback shoplite 1 -n shoplite
 ```
 
 ![ShopLite via Traefik Ingress](docs/evidence/screenshots/helm-ingress-shop.png)
+
+## Part 2: Load Balancing, Autoscaling & Nightly Backups
+
+### 1. Traefik (`LoadBalancer`) + `metrics-server` Setup
+```bash
+# MetalLB IP pool (k8s/metallb/address-pool.yaml) + Traefik (LoadBalancer)
+kubectl apply -f k8s/metallb/
+helm install traefik traefik/traefik --namespace traefik --create-namespace
+export LB=$(kubectl get svc -n traefik traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+echo "$LB shoplite.test" | sudo tee -a /etc/hosts
+
+# metrics-server (on kind/local clusters, add --kubelet-insecure-tls)
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+```
+
+### 2. Deploy & Run Load Test (`HPA`)
+```bash
+kubectl apply -f k8s/
+kubectl get hpa -n shoplite
+
+# Start loadgen (1 Pod) and watch HPAs scale 2 -> 5 replicas
+kubectl scale deployment loadgen -n shoplite --replicas=1
+kubectl get hpa -n shoplite -w
+
+# Stop loadgen and watch HPAs shrink back to 2 (60s stabilization window)
+kubectl scale deployment loadgen -n shoplite --replicas=0
+```
+
+> **Why no HPA for Postgres?** Adding more Pods to a single-primary Postgres database does not scale writes — two Postgres Pods writing to the same `ReadWriteOnce` volume corrupt data, and independent Pods without replication diverge.
+
+### 3. Trigger & Restore a Backup (`CronJob`)
+```bash
+# Trigger manual backup now (scheduled nightly at 02:00 Asia/Karachi; keeps newest 7)
+kubectl create job --from=cronjob/db-backup db-backup-now -n shoplite
+kubectl logs -n shoplite job/db-backup-now
+
+# Restore latest dump from db-backups PVC into a fresh database (restore_check)
+gunzip -c /backups/shopdb-<timestamp>.sql.gz | psql -h postgres -U shop -d restore_check
+```
+
+### 4. Helm Chart (`charts/shoplite/`)
+```bash
+helm lint charts/shoplite -f charts/shoplite/values-local.yaml
+helm upgrade --install shoplite ./charts/shoplite -f ./charts/shoplite/values-local.yaml -n shoplite
+```

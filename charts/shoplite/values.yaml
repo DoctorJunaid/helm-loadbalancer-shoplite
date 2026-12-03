@@ -1,19 +1,65 @@
-replicas:
-  catalog: 2
-  inventory: 2
-  orders: 2
-  frontend: 2
+imagePullSecret:
+  enabled: false
+  name: ecr-pull
 
 images:
-  catalog: shoplite-catalog-service:v1
-  inventory: shoplite-inventory-service:v1
-  orders: shoplite-order-service:v1
-  frontend: shoplite-frontend:v1
+  pullPolicy: IfNotPresent
+  catalog:
+    repository: shoplite-catalog-service
+    tag: v1
+  inventory:
+    repository: shoplite-inventory-service
+    tag: v1
+  orders:
+    repository: shoplite-order-service
+    tag: v1
+  frontend:
+    repository: shoplite-frontend
+    tag: v1
+  postgres:
+    repository: postgres
+    tag: 17-alpine
+  loadgen:
+    repository: busybox
+    tag: "1.37"
 
 frontendService:
   type: ClusterIP
 
 ingress:
   className: traefik
-  shopHost: shop.local
-  apiHost: api.shop.local
+  host: shoplite.test
+
+hpa:
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 60
+  scaleDownStabilizationSeconds: 60
+
+resources:
+  frontend:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+  catalog:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  inventory:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { cpu: 250m, memory: 64Mi }
+  orders:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: 1000m, memory: 768Mi }
+  postgres:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+loadgen:
+  replicas: 0
+  targetUrl: "http://frontend/api/catalog/products"
+  concurrency: "25"
+  duration: "120"
+
+backup:
+  schedule: "0 2 * * *"
+  timeZone: "Asia/Karachi"
+  retention: 7

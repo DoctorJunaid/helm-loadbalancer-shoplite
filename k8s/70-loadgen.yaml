@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loadgen-config
+  namespace: shoplite
+data:
+  TARGET_URL: "http://frontend/api/catalog/products"
+  CONCURRENCY: "25"
+  DURATION: "120"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: shoplite
+  labels:
+    app: loadgen
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: loadgen
+          image: busybox:1.37
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: loadgen-config
+          command:
+            - sh
+            - -c
+            - |
+              echo "Starting loadgen: $CONCURRENCY workers -> $TARGET_URL for ${DURATION}s"
+              END=$(($(date +%s) + DURATION))
+              i=0
+              while [ "$i" -lt "$CONCURRENCY" ]; do
+                (
+                  while [ "$(date +%s)" -lt "$END" ]; do
+                    wget -qO- "$TARGET_URL" >/dev/null 2>&1 || true
+                  done
+                ) &
+                i=$((i + 1))
+              done
+              wait
+              echo "Load burst complete; sleeping until scaled down."
+              sleep 3600
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "250m"
+              memory: "64Mi"
